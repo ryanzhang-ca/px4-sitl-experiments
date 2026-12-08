@@ -1,0 +1,14 @@
+Heartbeat from system 1, component 0
+
+[PASS] 1. Unsigned command, signing off: ACK MAV_RESULT_ACCEPTED
+2. Sent SETUP_SIGNING with the shared key
+[PASS] 3. Unsigned command, signing on: no response (link alive: 3 heartbeats received)
+[PASS] 4. Signed with correct key: ACK MAV_RESULT_ACCEPTED
+[PASS] 5. Signed with wrong key: no response (link alive: 2 heartbeats received)
+[PASS] 6a. Original signed packet: ACK MAV_RESULT_ACCEPTED
+[PASS] 6b. Replayed copy of that packet: no response (link alive: 3 heartbeats received)
+[PASS] 7a. Unsigned command after UNSIGNED disable request (should still be dropped): no response (link alive: 3 heartbeats received)
+[PASS] 7b. Signed command still accepted: ACK MAV_RESULT_ACCEPTED
+[PASS] 8. Unsigned command after SIGNED disable request: ACK MAV_RESULT_ACCEPTED
+
+9/9 checks passed

@@ -131,8 +131,35 @@ Landing...
 Altitude now tracks the vehicle in real time: a smooth climb toward 2.5 m, then a smooth descent to the ground.
 
 
+## MAVLink 2 message signing: `px4_signing_test.py`
+
+MAVLink commands are unauthenticated by default: anything that can reach the vehicle's MAVLink port can arm it or change its mission. MAVLink 2 signing adds a 48-bit signature and a timestamp to every packet, computed with a 32-byte key shared by the vehicle and the ground station. In PX4 the ground station provisions the key with a `SETUP_SIGNING` message, and from then on PX4 only accepts unsigned `HEARTBEAT` and `RADIO_STATUS` messages.
+
+The script provisions a key, then sends a harmless probe command (`MAV_CMD_REQUEST_MESSAGE`) under each condition and checks whether PX4 acknowledges it.
+
+### Results
+
+| # | Condition | Expected | Result |
+|---|---|---|---|
+| 1 | Unsigned command, signing off | Accepted | ✅ ACK |
+| 3 | Unsigned command, signing on | Dropped | ✅ No response |
+| 4 | Signed with the correct key | Accepted | ✅ ACK |
+| 5 | Signed with a wrong key | Dropped | ✅ No response |
+| 6a | Signed packet, sent once | Accepted | ✅ ACK |
+| 6b | Exact copy of that packet, replayed | Dropped (old timestamp) | ✅ No response |
+| 7a | Unsigned request to disable signing | Ignored, signing stays on | ✅ Unsigned still dropped |
+| 7b | Signed command after that | Accepted | ✅ ACK |
+| 8 | Signed request to disable signing | Signing off, unsigned accepted again | ✅ ACK |
+
+**9/9 checks passed.** Full output: [`results/signing_test_output.txt`](results/signing_test_output.txt).
+
+### Test design problem found and fixed
+
+The first version passed most checks for the wrong reason. pymavlink uses one key both to sign outgoing messages and to verify incoming ones. So when the script sent with a wrong key (or none), it also threw away PX4's signed reply. A "no response" result couldn't tell "PX4 rejected my command" apart from "my own script discarded PX4's answer".
+
+*Fix:* after sending with the key under test, the script switches back to the correct key for receiving only. It also counts `HEARTBEAT`s during every "no response" check, so a dead link can't pass as a rejection.
+
 ## Next steps
 
-- **MAVLink 2 message signing:** enable signing in SITL, then confirm that unsigned or wrongly-signed commands are rejected and that replayed messages fail the timestamp check
-- **Authentication failure handling:** define how the vehicle should respond to repeated invalid commands, using the same staged approach as PX4's existing failsafes
+- **Authentication failure handling:** define how the vehicle should respond to repeated invalid or unsigned commands, using the same staged approach as PX4's existing failsafes
 - **Hardware:** connect the Raspberry Pi companion computer to the Pixhawk over UART (TELEM2) and run the same script on the real vehicle
