@@ -1,0 +1,16 @@
+Heartbeat from system 1
+Waiting for a position fix...
+  home: 47.397743, 8.545594
+Uploading 8 mission items...
+  MISSION_ACK: MAV_MISSION_ACCEPTED (8/8 items sent)
+Payload output forced off before arming: accepted
+Arming...
+Starting mission...
+  t= 16.3s  reached item 0 (MAV_CMD_NAV_TAKEOFF)
+  t= 28.0s  reached item 1 (MAV_CMD_NAV_WAYPOINT)
+  t= 43.8s  reached item 3 (MAV_CMD_DO_SET_ACTUATOR)
+  t= 56.1s  reached item 5 (MAV_CMD_DO_SET_ACTUATOR)
+  t= 68.8s  reached item 7 (MAV_CMD_NAV_RETURN_TO_LAUNCH)
+  t= 94.6s  disarmed: mission complete
+Saved 4547 position samples to results/mission_flight.csv
+Saved plot to images/mission_payload.png

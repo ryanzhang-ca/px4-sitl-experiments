@@ -1,0 +1,6 @@
+t_s,event
+16.3,reached item 0 (MAV_CMD_NAV_TAKEOFF)
+28.0,reached item 1 (MAV_CMD_NAV_WAYPOINT)
+43.8,reached item 3 (MAV_CMD_DO_SET_ACTUATOR)
+56.1,reached item 5 (MAV_CMD_DO_SET_ACTUATOR)
+68.8,reached item 7 (MAV_CMD_NAV_RETURN_TO_LAUNCH)
