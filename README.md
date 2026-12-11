@@ -159,7 +159,68 @@ The first version passed most checks for the wrong reason. pymavlink uses one ke
 
 *Fix:* after sending with the key under test, the script switches back to the correct key for receiving only. It also counts `HEARTBEAT`s during every "no response" check, so a dead link can't pass as a rejection.
 
+## Waypoint mission with payload release: `px4_mission_payload.py`
+
+The real quadcopter's job is to fly to a point and release a payload (a water pump) with no operator input. This script tests that end to end in SITL:
+
+1. Uploads a mission with the MAVLink mission protocol (`MISSION_COUNT` → PX4 requests each item → `MISSION_ITEM_INT` → `MISSION_ACK`): take off to 15 m, fly a 40 m square, release the payload at the second corner (`MAV_CMD_DO_SET_ACTUATOR`), switch it off at the next corner, return to launch
+2. Forces the payload output off, arms, and starts the mission
+3. Logs every position sample and each waypoint reached, then plots planned vs flown path
+
+The payload is mapped to output 5 with `PWM_MAIN_FUNC5 = 301` ("Peripheral via Actuator Set 1"), the same setting the Pixhawk will use for the pump. I checked each result in PX4's own flight log (`.ulg`, read with pyulog), not only in the MAVLink messages.
+
+![Planned vs flown path and altitude](images/mission_payload.png)
+
+### Results
+
+- **Path tracking:** within 0.83 m of the planned square at mission altitude (mean 0.19 m)
+- **Release accuracy:** 0.72–0.77 m from the drop point over three runs, at 0.14–0.22 m/s
+- **Payload output (channel 5) from the flight log of the plotted run:**
+
+| Log time | Event | Channel 5 |
+|---|---|---|
+| 9.0 s | Armed, payload held at "off" | 900 → 1000 µs |
+| 51.0 s | Drop waypoint reached, payload on | 1000 → 2000 µs |
+| 62.8 s | Next waypoint, payload off | 2000 → 1000 µs |
+| 99.5 s | Landed and disarmed | 1000 → 900 µs |
+
+### Problems found and fixed
+
+**1. Mission rejected with `MAV_MISSION_INVALID_PARAM5_X`**
+
+Items without coordinates (`DO_SET_ACTUATOR`, `RETURN_TO_LAUNCH`) were sent with `x = y = 0`. In `MISSION_ITEM_INT` those fields carry parameters 5 and 6, so 0 means "set to 0", not "unused".
+
+*Fix:* send `INT32_MAX`, the MAVLink spec's "not used" value.
+
+**2. Payload released 2.07 m from the target**
+
+Each waypoint had a 2 m acceptance radius. PX4 counts a waypoint as reached as soon as the vehicle is inside that radius, and runs the next `DO_` item immediately, while still moving.
+
+*Fix:* a 0.5 m radius and a 2 s hold at the drop waypoint. The error fell from **2.07 m to about 0.75 m**, and the vehicle is almost stopped (0.14–0.22 m/s) when it releases.
+
+**3. Payload "on" from the moment of arming**
+
+On a second flight without rebooting, the flight log showed output 5 already at 2000 µs at arming. PX4 keeps the last `DO_SET_ACTUATOR` value between flights, so on the real vehicle the pump would have started on the ground.
+
+*Fix:* force the payload off with a `DO_SET_ACTUATOR` command before arming, and switch it off at the next waypoint after the drop. (Putting the "off" item first in the mission doesn't work: PX4 needs takeoff as the first item, or the vehicle never leaves the ground and disarms.)
+
+**4. Integer parameter silently set to a garbage value**
+
+Setting `PWM_MAIN_FUNC5 = 301` with a plain `PARAM_SET` stored 1133936640. PX4 sends and receives integer parameters "bytewise": the integer's bits are packed into the float field, so 301 sent as a float is read back as a different integer.
+
+*Fix:* pack the integer's bytes into the float (`struct.unpack('<f', struct.pack('<i', 301))`). After setting a parameter, wait a few seconds before stopping PX4, or the change isn't saved.
+
+### Headless simulation
+
+These two experiments ran without Gazebo, using PX4's built-in simulator (SIH), which needs no graphics:
+
+```bash
+cd ~/PX4-Autopilot
+make px4_sitl sihsim_quadx
+```
+
 ## Next steps
 
 - **Authentication failure handling:** define how the vehicle should respond to repeated invalid or unsigned commands, using the same staged approach as PX4's existing failsafes
-- **Hardware:** connect the Raspberry Pi companion computer to the Pixhawk over UART (TELEM2) and run the same script on the real vehicle
+- **Vision-triggered release:** replace the fixed drop waypoint with OpenCV detection on the companion computer, sending the release command when a target is found
+- **Hardware:** connect the Raspberry Pi to the Pixhawk over UART (TELEM2), map the pump to output 5, and run the same scripts on the real vehicle with props off first
